@@ -1,4 +1,4 @@
-# Release notes are drafted from merged PRs. The version (CalVer YY.M.N) is
+# Release notes are drafted from merged PRs. The version (CalVer YYYY.M.D[.N]) is
 # computed by .github/workflows/release-drafter.yml and passed in as
 # $RESOLVED_VERSION; publishing the release sets the package version from
 # its tag (see .github/workflows/publish.yml).

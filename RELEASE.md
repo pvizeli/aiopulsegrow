@@ -4,8 +4,9 @@ This document describes how to release a new version of aiopulsegrow to PyPI.
 
 ## How versions work
 
-- Versions are CalVer: `YY.M.N` (for example `26.12.1`), where `N` counts up
-  from 1 within the month.
+- Versions are CalVer: `YYYY.M.D` for the first release of a day (UTC), for
+  example `2026.12.21`. Further releases on the same day add a counter:
+  `2026.12.21.1`, `2026.12.21.2`, ...
 - The version is **not** kept in the repository: `pyproject.toml` holds
   `0.0.0`, and the publish workflow sets it from the release tag before
   building. `aiopulsegrow.__version__` reads the installed package version.
@@ -14,7 +15,9 @@ This document describes how to release a new version of aiopulsegrow to PyPI.
 
 [Release Drafter](https://github.com/release-drafter/release-drafter) keeps a
 draft release up to date on every push to `main`. It groups merged PRs by
-label and proposes the next CalVer version:
+label and proposes the next CalVer version. The version is recomputed on
+every push and once a day, so its date stays current; it is the date of the
+last update, so check it before publishing:
 
 | Label | Section |
 |---|---|
@@ -37,7 +40,7 @@ Label PRs before merging so they land in the right section.
 
 Publishing creates the tag and starts `.github/workflows/publish.yml`, which:
 - sets the version in `pyproject.toml` from the tag (a leading `v` is
-  stripped; anything that is not `X.Y.Z` fails the build)
+  stripped; anything that is not `YYYY.M.D` or `YYYY.M.D.N` fails the build)
 - builds the wheel and sdist and checks them with twine
 - publishes to PyPI with Trusted Publishing
 
@@ -47,7 +50,7 @@ If you need to publish manually:
 
 0. **Set the version** (the repository holds `0.0.0`; do not commit this)
    ```bash
-   sed -i 's/^version = "[^"]*"/version = "26.12.1"/' pyproject.toml
+   sed -i 's/^version = "[^"]*"/version = "2026.12.21"/' pyproject.toml
    ```
 
 1. **Build the package**
