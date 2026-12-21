@@ -1,36 +1,44 @@
-# Release notes are drafted from merged PRs. The version (CalVer YYYY.M.D[.N]) is
-# computed by .github/workflows/release-drafter.yml and passed in as
+# Release notes are drafted from merged PRs. The version (CalVer YYYY.M.D[.N])
+# is computed by .github/workflows/release-drafter.yml and passed in as
 # $RESOLVED_VERSION; publishing the release sets the package version from
 # its tag (see .github/workflows/publish.yml).
 name-template: "$RESOLVED_VERSION"
 tag-template: "$RESOLVED_VERSION"
-change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
+change-template: "- $CHANGE_TITLE $CHANGE_AUTHORS ($CHANGE_REFERENCE)"
+# PRs: only the PR author, not every commit author
+pr-template: "- $PR_TITLE @$PR_AUTHOR ($CHANGE_REFERENCE)"
 change-title-escapes: '\<*_&'
 sort-direction: ascending
 
 categories:
+  - type: "pre-exclude"
+    when:
+      label: "skip-changelog"
   - title: "⚠️ Breaking changes"
-    labels:
-      - "breaking-change"
+    exclusive: true
+    when:
+      label: "breaking-change"
   - title: "✨ New features"
-    labels:
-      - "enhancement"
+    exclusive: true
+    when:
+      label: "enhancement"
   - title: "🐛 Bug fixes"
-    labels:
-      - "bug"
+    exclusive: true
+    when:
+      label: "bug"
   - title: "📚 Documentation"
-    labels:
-      - "documentation"
+    exclusive: true
+    when:
+      label: "documentation"
   - title: "⬆️ Dependencies"
+    exclusive: true
     collapse-after: 5
-    labels:
-      - "dependencies"
+    when:
+      label: "dependencies"
   - title: "🧰 Maintenance"
-    labels:
-      - "maintenance"
-
-exclude-labels:
-  - "skip-changelog"
+    exclusive: true
+    when:
+      label: "maintenance"
 
 template: |
   ## What's changed
