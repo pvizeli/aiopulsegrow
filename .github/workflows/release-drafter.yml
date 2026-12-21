@@ -1,0 +1,43 @@
+name: Release Drafter
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Keep the date in the proposed version current while no PRs are merged
+    - cron: "5 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update_release_draft:
+    name: Update release draft
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute next CalVer version
+        id: version
+        run: |
+          # YYYY.M.D for the first release of a day (UTC), then YYYY.M.D.1, .2, ...
+          base="$(date -u +%Y.%-m.%-d)"
+          if [ -z "$(git tag --list "${base}")" ]; then
+            next="${base}"
+          else
+            last="$(git tag --list "${base}.*" | sed "s/^${base}\.//" | grep -E '^[0-9]+$' | sort -n | tail -1)"
+            next="${base}.$((${last:-0} + 1))"
+          fi
+          echo "Next version: ${next}"
+          echo "version=${next}" >> "$GITHUB_OUTPUT"
+
+      - uses: release-drafter/release-drafter@v6
+        with:
+          version: ${{ steps.version.outputs.version }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

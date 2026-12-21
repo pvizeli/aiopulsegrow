@@ -2,65 +2,56 @@
 
 This document describes how to release a new version of aiopulsegrow to PyPI.
 
-## Prerequisites
+## How versions work
 
-1. Ensure you have maintainer access to the PyPI project
-2. All tests are passing on the main branch
-3. CHANGELOG has been updated with new version details
-4. Version number has been updated in `pyproject.toml`
+- Versions are CalVer: `YYYY.M.D` for the first release of a day (UTC), for
+  example `2026.12.21`. Further releases on the same day add a counter:
+  `2026.12.21.1`, `2026.12.21.2`, ...
+- The version is **not** kept in the repository: `pyproject.toml` holds
+  `0.0.0`, and the publish workflow sets it from the release tag before
+  building. `aiopulsegrow.__version__` reads the installed package version.
 
-## Release Process
+## Release notes
 
-The package uses GitHub Actions to automatically build and publish to PyPI when a new release is created.
+[Release Drafter](https://github.com/release-drafter/release-drafter) keeps a
+draft release up to date on every push to `main`. It groups merged PRs by
+label and proposes the next CalVer version. The version is recomputed on
+every push and once a day, so its date stays current; it is the date of the
+last update, so check it before publishing:
 
-### Steps to Release
+| Label | Section |
+|---|---|
+| `breaking-change` | ⚠️ Breaking changes |
+| `enhancement` | ✨ New features |
+| `bug` | 🐛 Bug fixes |
+| `documentation` | 📚 Documentation |
+| `dependencies` | ⬆️ Dependencies |
+| `maintenance` | 🧰 Maintenance |
+| `skip-changelog` | left out of the notes |
 
-1. **Update Version Number**
+Label PRs before merging so they land in the right section.
 
-   Edit `pyproject.toml` and update the version:
-   ```toml
-   version = "0.2.0"  # Update to new version
-   ```
+## Steps to Release
 
-2. **Update Version in __init__.py**
+1. Open the draft release under **Releases** on GitHub.
+2. Check the tag and title (the proposed CalVer version) and edit the notes
+   if needed.
+3. Click **Publish release**.
 
-   Edit `aiopulsegrow/__init__.py`:
-   ```python
-   __version__ = "0.2.0"  # Update to match pyproject.toml
-   ```
-
-3. **Commit Changes**
-   ```bash
-   git add pyproject.toml aiopulsegrow/__init__.py
-   git commit -m "Bump version to 0.2.0"
-   git push origin main
-   ```
-
-4. **Create Git Tag**
-   ```bash
-   git tag -a 0.2.0 -m "Release version 0.2.0"
-   git push origin 0.2.0
-   ```
-
-5. **Create GitHub Release**
-
-   Go to GitHub and create a new release:
-   - Click "Releases" → "Draft a new release"
-   - Choose the tag you just created (0.2.0)
-   - Set release title: "0.2.0"
-   - Add release notes describing changes
-   - Click "Publish release"
-
-6. **Automated Publishing**
-
-   Once the release is published, GitHub Actions will automatically:
-   - Run all tests
-   - Build the package (wheel and sdist)
-   - Publish to PyPI
+Publishing creates the tag and starts `.github/workflows/publish.yml`, which:
+- sets the version in `pyproject.toml` from the tag (a leading `v` is
+  stripped; anything that is not `YYYY.M.D` or `YYYY.M.D.N` fails the build)
+- builds the wheel and sdist and checks them with twine
+- publishes to PyPI with Trusted Publishing
 
 ## Manual Publishing (if needed)
 
 If you need to publish manually:
+
+0. **Set the version** (the repository holds `0.0.0`; do not commit this)
+   ```bash
+   sed -i 's/^version = "[^"]*"/version = "2026.12.21"/' pyproject.toml
+   ```
 
 1. **Build the package**
    ```bash
@@ -98,22 +89,8 @@ For the automated GitHub Actions workflow to work, you need to configure PyPI Tr
    - The `pypi` environment will be created automatically when you first publish
    - No manual configuration needed in GitHub
 
-## Versioning
-
-This project follows [Semantic Versioning](https://semver.org/):
-
-- **MAJOR** version (1.0.0): Incompatible API changes
-- **MINOR** version (0.1.0): Add functionality in a backwards compatible manner
-- **PATCH** version (0.0.1): Backwards compatible bug fixes
-
 ## Checklist Before Release
 
-- [ ] All tests pass locally
-- [ ] All tests pass on CI
-- [ ] Version number updated in `pyproject.toml`
-- [ ] Version number updated in `__init__.py`
-- [ ] CHANGELOG updated (if you have one)
+- [ ] All tests pass on CI for `main`
+- [ ] Merged PRs are labelled, so the draft notes are grouped correctly
 - [ ] Documentation is up to date
-- [ ] All commits are on main branch
-- [ ] Git tag created
-- [ ] GitHub release created
