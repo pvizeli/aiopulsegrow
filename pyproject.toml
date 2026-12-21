@@ -19,19 +19,18 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
-keywords = ["pulsegrow", "api", "async", "aiohttp", "homeassistant"]
+keywords = ["pulsegrow", "api", "async", "wirehawk", "homeassistant"]
 requires-python = ">=3.12"
 dependencies = [
-    "aiohttp>=3.9.0",
+    "wirehawk>=2026.12.21.1",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.4.0",
-    "pytest-aiohttp>=1.0.5",
-    "pytest-asyncio>=0.21.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-wirehawk>=2026.12.21.1",
     "pytest-cov>=4.1.0",
-    "aioresponses>=0.7.6",
     "mypy>=1.5.0",
     "ruff>=0.8.0",
 ]
@@ -59,7 +58,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "C90", "I", "N", "UP", "YTT", "S", "B", "A", "C4", "T10", "ISC", "ICN", "T20", "PYI", "PT", "Q"]
-ignore = ["S101", "PYI034"]  # Allow use of assert in tests, allow PulsegrowClient in __aenter__
+ignore = ["S101"]  # Allow use of assert in tests
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]  # Allow asserts in tests

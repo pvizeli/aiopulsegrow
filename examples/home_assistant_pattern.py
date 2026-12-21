@@ -2,23 +2,23 @@
 
 import asyncio
 
-from aiohttp import ClientSession
+from wirehawk import AsyncClient
 
-from aiopulsegrow import PulsegrowClient, PulsegrowError
+from aiopulsegrow import Device, PulsegrowClient, PulsegrowError
 
 
 class PulsegrowIntegration:
     """Example Home Assistant integration class."""
 
-    def __init__(self, api_key: str, session: ClientSession) -> None:
+    def __init__(self, api_key: str, session: AsyncClient) -> None:
         """Initialize the integration.
 
         Args:
             api_key: Pulsegrow API key
-            session: aiohttp ClientSession (managed by Home Assistant)
+            session: wirehawk AsyncClient, owned and closed by the caller
         """
         self.client = PulsegrowClient(api_key=api_key, session=session)
-        self._devices: list[dict] = []
+        self._devices: list[Device] = []
 
     async def async_setup(self) -> bool:
         """Set up the integration.
@@ -29,7 +29,7 @@ class PulsegrowIntegration:
         try:
             # Fetch initial data
             all_devices = await self.client.get_all_devices()
-            self._devices = all_devices.get("devices", [])
+            self._devices = all_devices.devices
             return True
         except PulsegrowError as err:
             print(f"Setup failed: {err}")
@@ -39,21 +39,20 @@ class PulsegrowIntegration:
         """Update data from Pulsegrow API."""
         try:
             all_devices = await self.client.get_all_devices()
-            self._devices = all_devices.get("devices", [])
+            self._devices = all_devices.devices
         except PulsegrowError as err:
             print(f"Update failed: {err}")
 
     async def async_unload(self) -> None:
         """Unload the integration."""
-        # Close the client (but not the session - HA manages it)
-        await self.client.close()
+        # Nothing to close: the caller owns the wirehawk client
 
     @property
-    def devices(self) -> list[dict]:
+    def devices(self) -> list[Device]:
         """Get cached devices.
 
         Returns:
-            List of device dictionaries
+            List of Device objects
         """
         return self._devices
 
@@ -62,8 +61,8 @@ async def main() -> None:
     """Run example."""
     api_key = "your-api-key-here"
 
-    # In Home Assistant, the session is created once and reused
-    async with ClientSession() as session:
+    # The caller creates the wirehawk client once, reuses it and closes it
+    async with AsyncClient() as session:
         integration = PulsegrowIntegration(api_key=api_key, session=session)
 
         # Setup

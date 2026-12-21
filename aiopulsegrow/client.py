@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-import aiohttp
+import wirehawk
 
 from .exceptions import (
     PulsegrowAuthError,
@@ -35,58 +35,49 @@ class PulsegrowClient:
     """Async client for Pulsegrow API.
 
     This client follows Home Assistant best practices:
-    - Accepts an external aiohttp session
-    - Manages session lifecycle properly
-    - Provides async context manager support
+    - Accepts an external wirehawk AsyncClient
+    - Falls back to wirehawk's shared default client, so there is nothing to close
     - Raises specific exceptions for error handling
+
+    The shared default client is process-wide: its cookie jar and proxy
+    settings (taken from the environment) are shared with every other user
+    of it. Pass your own ``wirehawk.AsyncClient`` to isolate them, for example
+    when several Pulsegrow accounts are used in one process.
     """
 
     def __init__(
         self,
         api_key: str,
-        session: aiohttp.ClientSession | None = None,
+        session: wirehawk.AsyncClient | None = None,
         base_url: str = API_BASE_URL,
-        timeout: int = DEFAULT_TIMEOUT,
+        timeout: float | None = DEFAULT_TIMEOUT,
     ) -> None:
         """Initialize the Pulsegrow client.
 
         Args:
             api_key: Pulsegrow API key for authentication
-            session: Optional aiohttp ClientSession. If not provided,
-                one will be created.
+            session: Optional wirehawk AsyncClient. If not provided,
+                wirehawk's shared default client is used.
             base_url: Base URL for API (default: https://api.pulsegrow.com)
-            timeout: Request timeout in seconds (default: 10)
+            timeout: Total timeout of each request in seconds (default: 10).
+                ``None`` disables it; wirehawk's connect and read timeouts
+                still apply. Must be positive.
         """
         self.api_key = api_key
         self._session = session
-        self._close_session = False
         self.base_url = base_url.rstrip("/")
-        self.timeout = aiohttp.ClientTimeout(total=timeout)
+        self.timeout = wirehawk.Timeout(total=timeout)
 
-    async def __aenter__(self) -> PulsegrowClient:
-        """Async context manager entry."""
-        return self
+    @property
+    def session(self) -> wirehawk.AsyncClient:
+        """The wirehawk client used for requests.
 
-    async def __aexit__(self, *args: object) -> None:
-        """Async context manager exit."""
-        await self.close()
-
-    async def close(self) -> None:
-        """Close the client session if it was created internally."""
-        if self._close_session and self._session:
-            await self._session.close()
-            self._session = None
-
-    async def _get_session(self) -> aiohttp.ClientSession:
-        """Get or create an aiohttp session.
-
-        Returns:
-            aiohttp ClientSession
+        The shared default client is looked up on each access, as wirehawk
+        recreates it after ``wirehawk.aclose()``.
         """
-        if self._session is None:
-            self._session = aiohttp.ClientSession()
-            self._close_session = True
-        return self._session
+        if self._session is not None:
+            return self._session
+        return wirehawk.AsyncClient.default()
 
     async def _request(
         self,
@@ -110,7 +101,7 @@ class PulsegrowClient:
             PulsegrowConnectionError: Connection failed
             PulsegrowError: Other API errors
         """
-        session = await self._get_session()
+        session = self.session
         url = f"{self.base_url}{endpoint}"
         headers = {"x-api-key": self.api_key}
 
@@ -119,31 +110,34 @@ class PulsegrowClient:
             params = {k: v for k, v in params.items() if v is not None}
 
         try:
-            async with session.request(
+            response = await session.request(
                 method,
                 url,
                 headers=headers,
                 params=params,
                 timeout=self.timeout,
-            ) as response:
-                # Handle error responses
-                if response.status == 401:
-                    raise PulsegrowAuthError("Authentication failed - invalid API key")
-                if response.status == 429:
-                    raise PulsegrowRateLimitError("Rate limit exceeded")
-                if response.status == 400:
-                    error_text = await response.text()
-                    raise PulsegrowError(f"Bad request: {error_text}")
-                if response.status >= 400:
-                    error_text = await response.text()
-                    raise PulsegrowError(f"API error {response.status}: {error_text}")
-
-                return await response.json()
-
-        except aiohttp.ClientError as err:
-            raise PulsegrowConnectionError(f"Connection error: {err}") from err
-        except TimeoutError as err:
+            )
+        except wirehawk.TimeoutException as err:
             raise PulsegrowConnectionError(f"Request timeout: {err}") from err
+        except (wirehawk.TransportError, wirehawk.TooManyRedirects) as err:
+            raise PulsegrowConnectionError(f"Connection error: {err}") from err
+        except wirehawk.WirehawkError as err:
+            raise PulsegrowError(f"Request failed: {err}") from err
+
+        # Handle error responses
+        if response.status_code == 401:
+            raise PulsegrowAuthError("Authentication failed - invalid API key")
+        if response.status_code == 429:
+            raise PulsegrowRateLimitError("Rate limit exceeded")
+        if response.status_code == 400:
+            raise PulsegrowError(f"Bad request: {response.text}")
+        if response.status_code >= 400:
+            raise PulsegrowError(f"API error {response.status_code}: {response.text}")
+
+        try:
+            return response.json()
+        except ValueError as err:
+            raise PulsegrowError(f"Invalid JSON response: {err}") from err
 
     # Device endpoints
 

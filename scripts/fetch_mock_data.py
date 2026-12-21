@@ -13,27 +13,21 @@ import json
 import sys
 from pathlib import Path
 
-import aiohttp
+import wirehawk
 
 
 async def _safe_get(
-    session: aiohttp.ClientSession, url: str, params: dict | None = None
+    session: wirehawk.AsyncClient, url: str, params: dict | None = None
 ) -> tuple[int, dict | list | None]:
     """Safely fetch data from an endpoint and return status code and data."""
     try:
-        async with session.get(url, params=params) as resp:
-            if resp.status == 200:
-                return resp.status, await resp.json()
-            else:
-                # Try to get error message
-                try:
-                    error_text = await resp.text()
-                    if error_text:
-                        print(f"      Error response: {error_text[:200]}")
-                except Exception as e:
-                    # Silently ignore if we can't read error text
-                    _ = e
-                return resp.status, None
+        resp = await session.get(url, params=params)
+        if resp.status_code == 200:
+            return resp.status_code, resp.json()
+        # Show the error message, if any
+        if resp.text:
+            print(f"      Error response: {resp.text[:200]}")
+        return resp.status_code, None
     except Exception as e:
         print(f"      Exception: {e}")
         return 0, None
@@ -46,7 +40,7 @@ async def fetch_all_data(api_key: str) -> dict:
 
     data = {}
 
-    async with aiohttp.ClientSession(headers=headers) as session:
+    async with wirehawk.AsyncClient(headers=headers) as session:
         print("Fetching data from Pulsegrow API...")
 
         # Fetch all devices
