@@ -1,7 +1,7 @@
 """Example usage of the aiopulsegrow client."""
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from aiopulsegrow import PulsegrowClient, PulsegrowError
 
@@ -34,11 +34,9 @@ async def main() -> None:
 
             # Get data range for last 24 hours
             print(f"\nGetting 24-hour data range for device {device_id}...")
-            end_time = datetime.now(timezone.utc)
+            end_time = datetime.now(UTC)
             start_time = end_time - timedelta(days=1)
-            data_range = await client.get_device_data_range(
-                device_id, start_time, end_time
-            )
+            data_range = await client.get_device_data_range(device_id, start_time, end_time)
             print(f"Found {len(data_range)} data points in the last 24 hours")
 
         # Get sensor IDs

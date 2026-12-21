@@ -17,6 +17,8 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 keywords = ["pulsegrow", "api", "async", "wirehawk", "homeassistant"]
@@ -49,6 +51,7 @@ aiopulsegrow = ["py.typed"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 addopts = "--cov=aiopulsegrow --cov-report=term-missing --cov-report=xml"
 
@@ -63,6 +66,7 @@ ignore = ["S101"]  # Allow use of assert in tests
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]  # Allow asserts in tests
 "scripts/*" = ["T201", "C901"]  # Allow print statements and complexity in scripts
+"examples/*" = ["T201"]  # Examples print their results
 "tests/fixtures/mock_data.py" = ["ALL"]  # Generated file, may need regeneration
 
 [tool.ruff.lint.isort]

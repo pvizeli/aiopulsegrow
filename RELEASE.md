@@ -39,6 +39,8 @@ Label PRs before merging so they land in the right section.
 3. Click **Publish release**.
 
 Publishing creates the tag and starts `.github/workflows/publish.yml`, which:
+- runs the full test workflow (lint, types, tests on all supported Python
+  versions) on the release commit; nothing is built if it fails
 - sets the version in `pyproject.toml` from the tag (a leading `v` is
   stripped; anything that is not `YYYY.M.D` or `YYYY.M.D.N` fails the build)
 - builds the wheel and sdist and checks them with twine
