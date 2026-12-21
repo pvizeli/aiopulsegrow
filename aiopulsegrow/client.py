@@ -64,20 +64,9 @@ class PulsegrowClient:
                 still apply. Must be positive.
         """
         self.api_key = api_key
-        self._session = session
+        self.session = session if session is not None else wirehawk.AsyncClient.default()
         self.base_url = base_url.rstrip("/")
         self.timeout = wirehawk.Timeout(total=timeout)
-
-    @property
-    def session(self) -> wirehawk.AsyncClient:
-        """The wirehawk client used for requests.
-
-        The shared default client is looked up on each access, as wirehawk
-        recreates it after ``wirehawk.aclose()``.
-        """
-        if self._session is not None:
-            return self._session
-        return wirehawk.AsyncClient.default()
 
     async def _request(
         self,
@@ -101,7 +90,6 @@ class PulsegrowClient:
             PulsegrowConnectionError: Connection failed
             PulsegrowError: Other API errors
         """
-        session = self.session
         url = f"{self.base_url}{endpoint}"
         headers = {"x-api-key": self.api_key}
 
@@ -110,7 +98,7 @@ class PulsegrowClient:
             params = {k: v for k, v in params.items() if v is not None}
 
         try:
-            response = await session.request(
+            response = await self.session.request(
                 method,
                 url,
                 headers=headers,

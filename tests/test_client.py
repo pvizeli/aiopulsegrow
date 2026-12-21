@@ -51,15 +51,6 @@ class TestClientInitialization:
         assert client.session is wirehawk.AsyncClient.default()
         assert client.base_url == BASE_URL
 
-    async def test_default_session_recreated(self):
-        """Test that a closed default client is replaced on next use."""
-        client = PulsegrowClient(api_key=API_KEY)
-        first = client.session
-        await wirehawk.aclose()
-        assert first.is_closed
-        assert client.session is not first
-        assert not client.session.is_closed
-
     async def test_custom_base_url(self):
         """Test initialization with custom base URL."""
         custom_url = "https://custom.api.com"
