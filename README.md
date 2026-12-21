@@ -1,5 +1,7 @@
 # aiopulsegrow
 
+[![Powered by wirehawk](https://badgen.net/badge/powered%20by/wirehawk/099e98?icon=https://wirehawk.net/_static/wirehawk.svg)](https://wirehawk.net/)
+
 Async Python client for the Pulsegrow API - designed for Home Assistant integrations.
 
 ## Features
