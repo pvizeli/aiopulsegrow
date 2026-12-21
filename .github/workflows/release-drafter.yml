@@ -22,11 +22,11 @@ jobs:
       - name: Compute next CalVer version
         id: version
         run: |
-          # YY.M.N: N counts up within the month, starting at 0
+          # YY.M.N: N counts up within the month, starting at 1
           prefix="$(date -u +%y.%-m)"
           last="$(git tag --list "${prefix}.*" | sed "s/^${prefix}\.//" | grep -E '^[0-9]+$' | sort -n | tail -1)"
           if [ -z "${last}" ]; then
-            next="${prefix}.0"
+            next="${prefix}.1"
           else
             next="${prefix}.$((last + 1))"
           fi

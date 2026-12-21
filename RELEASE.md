@@ -4,8 +4,8 @@ This document describes how to release a new version of aiopulsegrow to PyPI.
 
 ## How versions work
 
-- Versions are CalVer: `YY.M.N` (for example `26.12.0`), where `N` counts up
-  from 0 within the month.
+- Versions are CalVer: `YY.M.N` (for example `26.12.1`), where `N` counts up
+  from 1 within the month.
 - The version is **not** kept in the repository: `pyproject.toml` holds
   `0.0.0`, and the publish workflow sets it from the release tag before
   building. `aiopulsegrow.__version__` reads the installed package version.
@@ -47,7 +47,7 @@ If you need to publish manually:
 
 0. **Set the version** (the repository holds `0.0.0`; do not commit this)
    ```bash
-   sed -i 's/^version = "[^"]*"/version = "26.12.0"/' pyproject.toml
+   sed -i 's/^version = "[^"]*"/version = "26.12.1"/' pyproject.toml
    ```
 
 1. **Build the package**
