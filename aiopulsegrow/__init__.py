@@ -1,5 +1,8 @@
 """Async Python client for Pulsegrow API."""
 
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _version
+
 from .client import PulsegrowClient
 from .enums import (
     DeviceType,
@@ -35,7 +38,10 @@ from .models import (
     UserUsage,
 )
 
-__version__ = "25.12.6"
+try:
+    __version__ = _version("aiopulsegrow")
+except PackageNotFoundError:  # pragma: no cover - not installed
+    __version__ = "0.0.0"
 
 __all__ = [
     # Client

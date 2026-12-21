@@ -1,0 +1,40 @@
+name: Release Drafter
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update_release_draft:
+    name: Update release draft
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute next CalVer version
+        id: version
+        run: |
+          # YY.M.N: N counts up within the month, starting at 0
+          prefix="$(date -u +%y.%-m)"
+          last="$(git tag --list "${prefix}.*" | sed "s/^${prefix}\.//" | grep -E '^[0-9]+$' | sort -n | tail -1)"
+          if [ -z "${last}" ]; then
+            next="${prefix}.0"
+          else
+            next="${prefix}.$((last + 1))"
+          fi
+          echo "Next version: ${next}"
+          echo "version=${next}" >> "$GITHUB_OUTPUT"
+
+      - uses: release-drafter/release-drafter@v6
+        with:
+          version: ${{ steps.version.outputs.version }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

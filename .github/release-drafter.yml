@@ -1,0 +1,38 @@
+# Release notes are drafted from merged PRs. The version (CalVer YY.M.N) is
+# computed by .github/workflows/release-drafter.yml and passed in as
+# $RESOLVED_VERSION; publishing the release sets the package version from
+# its tag (see .github/workflows/publish.yml).
+name-template: "$RESOLVED_VERSION"
+tag-template: "$RESOLVED_VERSION"
+change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
+change-title-escapes: '\<*_&'
+sort-direction: ascending
+
+categories:
+  - title: "⚠️ Breaking changes"
+    labels:
+      - "breaking-change"
+  - title: "✨ New features"
+    labels:
+      - "enhancement"
+  - title: "🐛 Bug fixes"
+    labels:
+      - "bug"
+  - title: "📚 Documentation"
+    labels:
+      - "documentation"
+  - title: "⬆️ Dependencies"
+    collapse-after: 5
+    labels:
+      - "dependencies"
+  - title: "🧰 Maintenance"
+    labels:
+      - "maintenance"
+
+exclude-labels:
+  - "skip-changelog"
+
+template: |
+  ## What's changed
+
+  $CHANGES
