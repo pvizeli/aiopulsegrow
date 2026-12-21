@@ -74,7 +74,7 @@ async def main() -> None:
             for i in range(3):
                 await asyncio.sleep(5)
                 await integration.async_update()
-                print(f"Update {i+1}: {len(integration.devices)} devices")
+                print(f"Update {i + 1}: {len(integration.devices)} devices")
 
             # Cleanup
             await integration.async_unload()
