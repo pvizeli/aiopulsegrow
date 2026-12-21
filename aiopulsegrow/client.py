@@ -21,9 +21,10 @@ from .models import (
     Invitation,
     LightReadingsResponse,
     SensorDataPoint,
+    SensorDataRange,
     SensorDetails,
     TimelineEvent,
-    TriggeredThreshold,
+    TriggeredThresholds,
     UserUsage,
 )
 
@@ -251,7 +252,7 @@ class PulsegrowClient:
         sensor_id: int,
         start: datetime,
         end: datetime | None = None,
-    ) -> list[SensorDataPoint]:
+    ) -> SensorDataRange:
         """Get sensor datapoints within timeframe.
 
         Args:
@@ -260,14 +261,14 @@ class PulsegrowClient:
             end: Optional end datetime (ISO 8601)
 
         Returns:
-            List of SensorDataPoint objects with parameter values
+            SensorDataRange with one value series per parameter and their timestamps
         """
         params = {
             "start": start.isoformat(),
             "end": end.isoformat() if end else None,
         }
         data = await self._request("GET", f"/sensors/{sensor_id}/data-range", params)
-        return [SensorDataPoint.from_dict(d) for d in data]
+        return SensorDataRange.from_dict(data)
 
     async def get_sensor_details(self, sensor_id: int) -> list[SensorDetails]:
         """Get sensor configuration and thresholds.
@@ -374,14 +375,14 @@ class PulsegrowClient:
         data = await self._request("GET", "/api/timeline", params)
         return [TimelineEvent.from_dict(e) for e in data]
 
-    async def get_triggered_thresholds(self) -> list[TriggeredThreshold]:
+    async def get_triggered_thresholds(self) -> TriggeredThresholds:
         """Get active and resolved threshold violations.
 
         Returns:
-            List of TriggeredThreshold objects
+            TriggeredThresholds with the ongoing and resolved violations
         """
         data = await self._request("GET", "/api/triggered-thresholds")
-        return [TriggeredThreshold.from_dict(t) for t in data]
+        return TriggeredThresholds.from_dict(data)
 
     # User endpoints
 
