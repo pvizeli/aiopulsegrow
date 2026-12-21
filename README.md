@@ -4,10 +4,10 @@ Async Python client for the Pulsegrow API - designed for Home Assistant integrat
 
 ## Features
 
-- Fully async using `aiohttp`
+- Fully async using [`wirehawk`](https://wirehawk.net/)
 - Type-safe with full type hints
 - Comprehensive API coverage for all Pulsegrow endpoints
-- Session management following Home Assistant best practices
+- Uses wirehawk's shared default client, or one you pass in (nothing to close)
 - Extensive test coverage
 - Automatic rate limit handling
 - ISO 8601 datetime support
@@ -23,38 +23,42 @@ pip install aiopulsegrow
 ```python
 import asyncio
 from aiopulsegrow import PulsegrowClient
-from aiohttp import ClientSession
 
 async def main():
-    async with ClientSession() as session:
-        client = PulsegrowClient(api_key="your-api-key", session=session)
+    # Uses wirehawk's shared default client; nothing to close
+    client = PulsegrowClient(api_key="your-api-key")
 
-        # Get all devices
-        devices = await client.get_all_devices()
-        print(f"Found {len(devices.get('devices', []))} devices")
+    # Get all devices
+    devices = await client.get_all_devices()
+    print(f"Found {len(devices.devices)} devices")
 
-        # Get recent data for a device
-        data = await client.get_device_recent_data(device_id=123)
-        print(f"Temperature: {data.get('temperature')}°C")
+    # Get recent data for a device
+    data = await client.get_device_recent_data(device_id=123)
+    print(f"Temperature: {data.temperature_c}°C")
 
 asyncio.run(main())
 ```
 
-## Usage with Home Assistant Pattern
+## Using your own wirehawk client
+
+Without a `session`, `PulsegrowClient` uses wirehawk's process-wide default
+client. Its cookie jar and proxy settings (taken from `HTTPS_PROXY` and
+friends) are shared with every other user of it. Pass your own
+`wirehawk.AsyncClient` to isolate them, for example when several Pulsegrow
+accounts are used in one process:
 
 ```python
 from aiopulsegrow import PulsegrowClient
-from aiohttp import ClientSession
+from wirehawk import AsyncClient
 
-# In Home Assistant, create the session once and reuse it
-session = ClientSession()
+# Create the HTTP client once and reuse it
+session = AsyncClient()
 client = PulsegrowClient(api_key="your-api-key", session=session)
 
-# Use the client throughout your integration
 devices = await client.get_all_devices()
 
-# Close when done (usually in async_unload_entry)
-await client.close()
+# PulsegrowClient holds no resources of its own: whoever created the
+# wirehawk client closes it
 await session.close()
 ```
 

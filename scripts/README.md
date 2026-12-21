@@ -34,8 +34,8 @@ The script creates realistic mock data that you can use in your tests:
 ```python
 from tests.fixtures.mock_data import ALL_DEVICES, HUBS, SENSOR_DETAILS
 
-# Use in your tests with aioresponses
-mock.get(f"{BASE_URL}/all-devices", payload=ALL_DEVICES)
+# Use in your tests with the wirehawk_mock fixture (pytest-wirehawk)
+wirehawk_mock.get(f"{BASE_URL}/all-devices", json=ALL_DEVICES)
 ```
 
 ### Troubleshooting

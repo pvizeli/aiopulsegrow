@@ -81,7 +81,7 @@ pytest --cov=aiopulsegrow
 - Write tests for all new features
 - Maintain test coverage above 95%
 - Use pytest fixtures for common setup
-- Mock external API calls using aioresponses
+- Mock external API calls using the `wirehawk_mock` fixture from pytest-wirehawk
 
 ## Commit Messages
 
