@@ -73,7 +73,7 @@ async def main() -> None:
         # Get triggered thresholds
         print("\nFetching triggered thresholds...")
         thresholds = await client.get_triggered_thresholds()
-        print(f"Found {len(thresholds)} triggered thresholds")
+        print(f"{len(thresholds.ongoing)} ongoing, {len(thresholds.resolved)} resolved thresholds")
 
         # Get user information
         print("\nFetching user information...")

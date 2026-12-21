@@ -17,7 +17,9 @@ from aiopulsegrow import (
     PulsegrowError,
     PulsegrowRateLimitError,
     SensorDataPoint,
+    SensorDataRange,
     SensorDetails,
+    TriggeredThresholds,
 )
 from tests.fixtures.mock_data import ALL_DEVICES, HUB_DETAILS, RECENT_DATA, SENSOR_DETAILS
 
@@ -201,6 +203,7 @@ class TestDeviceEndpoints:
         assert result.devices[0].id == 20447
         assert result.devices[0].name == "PulsePro"
         assert len(result.sensors) == 2
+        assert [hub.id for hub in result.hubs] == [402]
 
     async def test_get_device_ids(self, client, wirehawk_mock: MockRouter):
         """Test getting device IDs."""
@@ -359,13 +362,22 @@ class TestSensorEndpoints:
         """Test getting sensor data range."""
         sensor_id = 1638
         start = datetime(2024, 1, 1, 0, 0, 0, tzinfo=UTC)
-        api_response = [
-            {
-                "dataPointValues": [{"ParamName": "pH", "ParamValue": "6.0", "MeasuringUnit": ""}],
-                "sensorId": 1638,
-                "createdAt": "2024-01-01T00:00:00Z",
-            }
-        ]
+        # Shape of the real API response (UniversalDataPointArrayDto)
+        api_response = {
+            "dataPointValues": [
+                {"MeasuringUnit": "mS/cm", "ParamName": "EC", "ParamValues": "1.2, 1.25, n/a"},
+                {
+                    "MeasuringUnit": "°C",
+                    "ParamName": "Temperature",
+                    "ParamValues": "21.5, 21.6, 21.7",
+                },
+            ],
+            "dataPointValuesCreatedAt": [
+                "2024-01-01T00:00:00",
+                "2024-01-01T00:02:00",
+                "2024-01-01T00:04:00",
+            ],
+        }
 
         wirehawk_mock.get(
             f"{BASE_URL}/sensors/{sensor_id}/data-range",
@@ -374,9 +386,26 @@ class TestSensorEndpoints:
         )
 
         result = await client.get_sensor_data_range(sensor_id, start)
-        assert isinstance(result, list)
-        assert len(result) == 1
-        assert isinstance(result[0], SensorDataPoint)
+        assert isinstance(result, SensorDataRange)
+        assert result.timestamps == [
+            datetime(2024, 1, 1, 0, 0),
+            datetime(2024, 1, 1, 0, 2),
+            datetime(2024, 1, 1, 0, 4),
+        ]
+        ec, temp = result.params
+        assert (ec.param_name, ec.measuring_unit) == ("EC", "mS/cm")
+        assert ec.values == [1.2, 1.25, None]
+        assert temp.values == [21.5, 21.6, 21.7]
+
+    async def test_get_sensor_data_range_empty(self, client, wirehawk_mock: MockRouter):
+        """Test a sensor data range without readings."""
+        wirehawk_mock.get(
+            f"{BASE_URL}/sensors/1638/data-range",
+            json={"dataPointValues": [], "dataPointValuesCreatedAt": []},
+        )
+
+        result = await client.get_sensor_data_range(1638, datetime(2024, 1, 1, tzinfo=UTC))
+        assert result == SensorDataRange(params=[], timestamps=[])
 
     async def test_get_sensor_details(self, client, wirehawk_mock: MockRouter):
         """Test getting sensor details using real mock data."""
@@ -510,22 +539,34 @@ class TestTimelineAndThresholdEndpoints:
 
     async def test_get_triggered_thresholds(self, client, wirehawk_mock: MockRouter):
         """Test getting triggered thresholds."""
-        api_response = [
-            {
-                "createdAt": "2024-01-01T00:00:00Z",
-                "resolved": False,
-                "thresholdType": 1,
-                "deviceId": 123,
-                "lowOrHigh": True,
-            }
-        ]
+        # Shape of the real API response (SortedTriggeredThresholdsDto)
+        api_response = {
+            "ongoing": [
+                {
+                    "id": 7,
+                    "createdAt": "2024-01-01T00:00:00Z",
+                    "resolvedAt": None,
+                    "resolved": False,
+                    "thresholdType": 1,
+                    "deviceId": 123,
+                    "lowOrHigh": True,
+                }
+            ],
+            "resolved": [],
+            "growId": 17513,
+        }
         wirehawk_mock.get(
             f"{BASE_URL}/api/triggered-thresholds",
             json=api_response,
         )
 
         result = await client.get_triggered_thresholds()
-        assert len(result) == 1
+        assert isinstance(result, TriggeredThresholds)
+        assert result.grow_id == 17513
+        assert result.resolved == []
+        assert len(result.ongoing) == 1
+        assert result.ongoing[0].id == 7
+        assert result.ongoing[0].device_id == 123
 
 
 class TestUserEndpoints:
@@ -544,7 +585,23 @@ class TestUserEndpoints:
 
     async def test_get_invitations(self, client, wirehawk_mock: MockRouter):
         """Test getting invitations."""
-        api_response = [{"id": 1, "email": "test@example.com"}]
+        # Fields per the OpenAPI spec (ViewInvitationDto)
+        api_response = [
+            {
+                "id": 1,
+                "growId": 17513,
+                "sendingUserId": 5,
+                "sendingUserEmail": "owner@example.com",
+                "statusId": 0,
+                "invitedUserId": None,
+                "invitedUserEmail": "test@example.com",
+                "role": 2,
+                "dateSent": "2024-01-01T00:00:00Z",
+                "dateAccepted": None,
+                "dateDeclined": None,
+                "dateCancelled": None,
+            }
+        ]
         wirehawk_mock.get(
             f"{BASE_URL}/invitations",
             json=api_response,
@@ -552,6 +609,13 @@ class TestUserEndpoints:
 
         result = await client.get_invitations()
         assert len(result) == 1
+        invitation = result[0]
+        assert invitation.invited_user_email == "test@example.com"
+        assert invitation.sending_user_email == "owner@example.com"
+        assert invitation.grow_id == 17513
+        assert invitation.role == 2
+        assert invitation.date_sent == datetime(2024, 1, 1, tzinfo=UTC)
+        assert invitation.date_accepted is None
 
 
 class TestRequestHeaders:

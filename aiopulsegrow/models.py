@@ -131,7 +131,7 @@ class Sensor:
 
     # Nested data
     most_recent_data_point: SensorDataPoint | None = None
-    last_hour_data_point_dtos: dict[str, Any] | None = None
+    last_hour_data_point_dtos: SensorDataRange | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Sensor:
@@ -155,7 +155,11 @@ class Sensor:
             night_start=data.get("nightStart"),
             par_sensor_subtype=data.get("parSensorSubtype"),
             most_recent_data_point=most_recent,
-            last_hour_data_point_dtos=data.get("lastHourDataPointDtos"),
+            last_hour_data_point_dtos=(
+                SensorDataRange.from_dict(data["lastHourDataPointDtos"])
+                if data.get("lastHourDataPointDtos")
+                else None
+            ),
         )
 
 
@@ -293,18 +297,116 @@ class SensorDataPoint:
 
 
 @dataclass
+class SensorParamSeries:
+    """All readings of one sensor parameter in a range (UniversalDataPointDtoMultipleValue).
+
+    The API sends the readings as one comma-separated string (``ParamValues``);
+    values that are not numbers become ``None``.
+    """
+
+    param_name: str | None
+    measuring_unit: str | None
+    values: list[float | None]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> SensorParamSeries:
+        """Create a SensorParamSeries from API response data."""
+        return cls(
+            param_name=data.get("ParamName"),
+            measuring_unit=data.get("MeasuringUnit"),
+            values=_parse_float_list(data.get("ParamValues")),
+        )
+
+
+@dataclass
+class SensorDataRange:
+    """Sensor readings over a time range (UniversalDataPointArrayDto).
+
+    ``timestamps[i]`` belongs to ``params[n].values[i]``. The API can leave
+    ``timestamps`` empty (for example in ``lastHourDataPointDtos``).
+    """
+
+    params: list[SensorParamSeries]
+    timestamps: list[datetime]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> SensorDataRange:
+        """Create a SensorDataRange from API response data."""
+        timestamps = [
+            ts
+            for ts in (_parse_datetime(v) for v in data.get("dataPointValuesCreatedAt") or [])
+            if ts is not None
+        ]
+        return cls(
+            params=[SensorParamSeries.from_dict(v) for v in data.get("dataPointValues") or []],
+            timestamps=timestamps,
+        )
+
+
+@dataclass
+class HubDataPoint:
+    """Latest status of a hub (HubDataPointDto)."""
+
+    device_id: int
+    created_at: datetime | None = None
+    plugged_in: bool | None = None
+    battery_v: float | None = None
+    signal_strength: int | None = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> HubDataPoint:
+        """Create a HubDataPoint from API response data."""
+        return cls(
+            device_id=data["deviceId"],
+            created_at=_parse_datetime(data.get("createdAt")),
+            plugged_in=data.get("pluggedIn"),
+            battery_v=data.get("batteryV"),
+            signal_strength=data.get("signalStrength"),
+        )
+
+
+@dataclass
+class HubView:
+    """A hub as listed by ``/all-devices`` (HubViewDto)."""
+
+    id: int
+    grow_id: int
+    hidden: bool
+    device_type: int | None = None
+    name: str | None = None
+    display_order: int = 0
+    most_recent_data_point: HubDataPoint | None = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> HubView:
+        """Create a HubView from API response data."""
+        most_recent = data.get("mostRecentDataPoint")
+        return cls(
+            id=data["id"],
+            grow_id=data["growId"],
+            hidden=data["hidden"],
+            device_type=data.get("deviceType"),
+            name=data.get("name"),
+            display_order=data.get("displayOrder") or 0,
+            most_recent_data_point=HubDataPoint.from_dict(most_recent) if most_recent else None,
+        )
+
+
+@dataclass
 class DeviceData:
-    """Container for all devices and sensors."""
+    """Container for all devices, sensors and hubs."""
 
     devices: list[Device]
     sensors: list[Sensor]
+    hubs: list[HubView] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> DeviceData:
         """Create DeviceData from API response."""
         return cls(
-            devices=[Device.from_dict(d) for d in data.get("deviceViewDtos", [])],
-            sensors=[Sensor.from_dict(s) for s in data.get("universalSensorViews", [])],
+            devices=[Device.from_dict(d) for d in data.get("deviceViewDtos") or []],
+            sensors=[Sensor.from_dict(s) for s in data.get("universalSensorViews") or []],
+            hubs=[HubView.from_dict(h) for h in data.get("hubViewDtos") or []],
         )
 
 
@@ -579,6 +681,24 @@ class TriggeredThreshold:
 
 
 @dataclass
+class TriggeredThresholds:
+    """Triggered thresholds of a grow, split by state (SortedTriggeredThresholdsDto)."""
+
+    ongoing: list[TriggeredThreshold]
+    resolved: list[TriggeredThreshold]
+    grow_id: int | None = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> TriggeredThresholds:
+        """Create TriggeredThresholds from API response data."""
+        return cls(
+            ongoing=[TriggeredThreshold.from_dict(t) for t in data.get("ongoing") or []],
+            resolved=[TriggeredThreshold.from_dict(t) for t in data.get("resolved") or []],
+            grow_id=data.get("growId"),
+        )
+
+
+@dataclass
 class UserUsage:
     """User information (UserUsageInformation).
 
@@ -608,21 +728,40 @@ class UserUsage:
 
 @dataclass
 class Invitation:
-    """Pending invitation information."""
+    """An invitation that was sent but not yet accepted or cancelled (ViewInvitationDto).
+
+    Field names follow the OpenAPI spec; no real response was available to verify them.
+    """
 
     id: int
-    email: str | None = None
-    invited_at: datetime | None = None
-    invited_by: str | None = None
+    grow_id: int | None = None
+    sending_user_id: int | None = None
+    sending_user_email: str | None = None
+    invited_user_id: int | None = None
+    invited_user_email: str | None = None
+    status_id: int | None = None
+    role: int | None = None
+    date_sent: datetime | None = None
+    date_accepted: datetime | None = None
+    date_declined: datetime | None = None
+    date_cancelled: datetime | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Invitation:
         """Create Invitation from API response data."""
         return cls(
             id=data["id"],
-            email=data.get("email"),
-            invited_at=_parse_datetime(data.get("invitedAt")),
-            invited_by=data.get("invitedBy"),
+            grow_id=data.get("growId"),
+            sending_user_id=data.get("sendingUserId"),
+            sending_user_email=data.get("sendingUserEmail"),
+            invited_user_id=data.get("invitedUserId"),
+            invited_user_email=data.get("invitedUserEmail"),
+            status_id=data.get("statusId"),
+            role=data.get("role"),
+            date_sent=_parse_datetime(data.get("dateSent")),
+            date_accepted=_parse_datetime(data.get("dateAccepted")),
+            date_declined=_parse_datetime(data.get("dateDeclined")),
+            date_cancelled=_parse_datetime(data.get("dateCancelled")),
         )
 
 
@@ -635,3 +774,17 @@ def _parse_datetime(value: str | None) -> datetime | None:
         return datetime.fromisoformat(value.replace("Z", "+00:00"))
     except (ValueError, AttributeError):
         return None
+
+
+def _parse_float_list(value: str | list[Any] | None) -> list[float | None]:
+    """Parse the API's comma-separated value string (or a list) into floats."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return []
+    items = value.split(",") if isinstance(value, str) else value
+    result: list[float | None] = []
+    for item in items:
+        try:
+            result.append(float(item))
+        except (TypeError, ValueError):
+            result.append(None)
+    return result

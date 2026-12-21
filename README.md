@@ -100,7 +100,7 @@ All enums are sourced from the official Pulsegrow API specification.
 
 ### Devices
 
-- `get_all_devices()` - Get all devices with latest data
+- `get_all_devices()` - Get all devices, sensors and hubs with latest data
 - `get_device_ids()` - List all device IDs
 - `get_device_details()` - Get detailed device information
 - `get_device_recent_data(device_id)` - Get last data point for a device
@@ -112,7 +112,8 @@ All enums are sourced from the official Pulsegrow API specification.
 - `get_sensor_ids()` - List all sensor IDs
 - `get_sensor_recent_data(sensor_id)` - Get last data point for a sensor
 - `force_sensor_read(sensor_id)` - Trigger immediate sensor reading
-- `get_sensor_data_range(sensor_id, start, end=None)` - Get sensor data in range
+- `get_sensor_data_range(sensor_id, start, end=None)` - Get sensor data in range, as one
+  value series per parameter plus their timestamps (`SensorDataRange`)
 - `get_sensor_details(sensor_id)` - Get sensor configuration
 
 ### Hubs
@@ -128,7 +129,8 @@ All enums are sourced from the official Pulsegrow API specification.
 ### Timeline & Thresholds
 
 - `get_timeline(event_types=None, start_date=None, end_date=None, count=None, page=None)` - Get grow events
-- `get_triggered_thresholds()` - Get active/resolved threshold violations
+- `get_triggered_thresholds()` - Get threshold violations, split into `ongoing` and
+  `resolved` (`TriggeredThresholds`)
 
 ### Users
 

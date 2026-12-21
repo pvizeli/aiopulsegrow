@@ -18,11 +18,15 @@ from aiopulsegrow.models import (
     DeviceData,
     DeviceDataPoint,
     Hub,
+    HubDataPoint,
+    HubView,
     LightReading,
     Sensor,
+    SensorDataRange,
     SensorDetails,
     TimelineEvent,
     TriggeredThreshold,
+    TriggeredThresholds,
     UserUsage,
 )
 
@@ -151,8 +155,14 @@ class TestRealFixtures:
         assert sensor.most_recent_data_point.data_point_values[0].param_value is not None
         assert float(sensor.most_recent_data_point.data_point_values[0].param_value) > 0
 
-        assert sensor.last_hour_data_point_dtos is not None
-        assert isinstance(sensor.last_hour_data_point_dtos, dict)
+        last_hour = sensor.last_hour_data_point_dtos
+        assert isinstance(last_hour, SensorDataRange)
+        assert len(last_hour.params) == 1
+        ph = last_hour.params[0]
+        assert ph.param_name == "pH"
+        assert ph.values[0] == 6.09
+        assert all(isinstance(v, float) for v in ph.values)
+        assert len(ph.values) == len(last_hour.timestamps)
 
     def test_timeline_events_parsing(self):
         """Test parsing real /api/timeline response."""
@@ -177,6 +187,12 @@ class TestRealFixtures:
         assert "ongoing" in TRIGGERED_THRESHOLDS
         assert "resolved" in TRIGGERED_THRESHOLDS
         assert "growId" in TRIGGERED_THRESHOLDS
+
+        # The whole response parses into ongoing and resolved lists
+        thresholds = TriggeredThresholds.from_dict(TRIGGERED_THRESHOLDS)
+        assert thresholds.grow_id == TRIGGERED_THRESHOLDS["growId"]
+        assert thresholds.ongoing == []
+        assert len(thresholds.resolved) == len(TRIGGERED_THRESHOLDS["resolved"])
 
         # Test resolved thresholds
         resolved = TRIGGERED_THRESHOLDS["resolved"]
@@ -217,23 +233,25 @@ class TestRealFixtures:
 
     def test_hub_view_from_all_devices(self):
         """Test parsing hubViewDtos from /all-devices response."""
-        hub_views = ALL_DEVICES.get("hubViewDtos", [])
-        assert len(hub_views) > 0
+        hubs = DeviceData.from_dict(ALL_DEVICES).hubs
+        assert len(hubs) == len(ALL_DEVICES["hubViewDtos"]) > 0
 
-        first_hub = hub_views[0]
-        assert first_hub["id"] == 402
-        assert first_hub["name"] == "PulseHub"
-        assert first_hub["deviceType"] == 2
-        assert first_hub["displayOrder"] == 1
-        assert first_hub["growId"] == 17513
-        assert first_hub["hidden"] is False
+        first_hub = hubs[0]
+        assert isinstance(first_hub, HubView)
+        assert first_hub.id == 402
+        assert first_hub.name == "PulseHub"
+        assert first_hub.device_type == DeviceType.PULSE_HUB
+        assert first_hub.display_order == 1
+        assert first_hub.grow_id == 17513
+        assert first_hub.hidden is False
 
         # Test nested mostRecentDataPoint
-        assert "mostRecentDataPoint" in first_hub
-        most_recent = first_hub["mostRecentDataPoint"]
-        assert most_recent["deviceId"] == 402
-        assert "signalStrength" in most_recent
-        assert most_recent["signalStrength"] is not None
+        most_recent = first_hub.most_recent_data_point
+        assert isinstance(most_recent, HubDataPoint)
+        assert most_recent.device_id == 402
+        assert most_recent.signal_strength == -58
+        assert most_recent.plugged_in is False
+        assert most_recent.created_at is not None
 
     def test_ec_sensor_with_multiple_values(self):
         """Test EC sensor with multiple parameter values."""
